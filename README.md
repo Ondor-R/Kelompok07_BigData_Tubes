@@ -15,29 +15,9 @@ Data diambil dari OpenAQ API, dieksplorasi dan dibersihkan dengan PySpark (EDA),
 lalu dipakai untuk membandingkan **Logistic Regression** dan **SVM linear** (`OneVsRest(LinearSVC)`) memakai Spark MLlib.
 SVM kernel RBF tidak tersedia di MLlib, sehingga prototipe memakai SVM linear.
 
-## Arsitektur singkat
-```
-OpenAQ API
-   |  (notebook Colab pengumpulan data, digabung per lokasi)
-   v
-CSV mentah, format long: data/GabunganDataset_BigData.csv
-   |  hdfs dfs -put (langkah 6, satu kali)
-   v
-HDFS /openaq/raw/GabunganDataset_BigData.csv
-   |
-   v
-[1] EDA (PySpark): gambaran data, kualitas data, pivot long ke wide, jam hilang, PM2.5 nol, visualisasi
-   |--> HDFS /openaq/clean/eda_wide        (dipakai tahap berikutnya)
-   |--> data/GabunganDataset_BigData_eda.csv + notebooks/hasil_eda/*.png   (lokal, hanya untuk dilihat)
-   v
-[2] Persiapan data (PySpark): label AQI dari PM2.5, fitur lag, fitur jam, tanpa data leakage
-   |--> HDFS /openaq/clean/aqi_fitur       (Parquet)
-   |--> data/GabunganDataset_BigData_ready.csv   (lokal, arsip)
-   v
-[3] Pemodelan (Spark MLlib): split berdasarkan waktu, Logistic Regression dan SVM linear
-   |--> HDFS /openaq/models/lr dan /svm
-   |--> evaluasi (accuracy, precision, recall, F1, macro-F1, confusion matrix), PNG, CSV hasil
-```
+## Diagram arsitektur pipeline
+<img width="1800" height="2302" alt="diagram_arsitektur_pipeline" src="https://github.com/user-attachments/assets/f3a5a440-57cd-406b-a991-db7277c8094e" />
+
 Semua komponen berjalan di Docker pada satu komputer: HDFS single-node (namenode dan datanode) dan Jupyter yang sudah berisi Spark (mode lokal).
 
 Prinsipnya: **setelah data mentah masuk HDFS, setiap tahap membaca dari HDFS dan menulis hasilnya ke HDFS.** Berkas di folder lokal `data/` dan `notebooks/` hanya salinan untuk dilihat sendiri, bukan masukan tahap berikutnya.
