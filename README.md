@@ -11,25 +11,95 @@ Anggota:
 ## Deskripsi
 Klasifikasi kategori kualitas udara (AQI, PM2.5, standar EPA) per jam pada dua titik pemantauan OpenAQ
 di Malaysia (Taman Tun Dr. Ismail dan Tambulaung), 1 Januari - 28 Oktober 2026.
-Prototipe Minggu 10 membandingkan **Logistic Regression** dan **SVM linear** (`OneVsRest(LinearSVC)`) memakai Spark MLlib.
+Data diambil dari OpenAQ API, dieksplorasi dan dibersihkan dengan PySpark (EDA), diberi label AQI dan fitur lag,
+lalu dipakai untuk membandingkan **Logistic Regression** dan **SVM linear** (`OneVsRest(LinearSVC)`) memakai Spark MLlib.
 SVM kernel RBF tidak tersedia di MLlib, sehingga prototipe memakai SVM linear.
 
 ## Arsitektur singkat
 ```
-CSV (data/) --> HDFS (/openaq/raw) --> PySpark (bersihkan, pivot, label AQI, fitur lag)
-            --> Parquet (HDFS /openaq/clean/aqi_fitur) --> Spark MLlib (Logistic Regression, SVM linear)
-            --> evaluasi (accuracy, precision, recall, F1, macro-F1, confusion matrix)
+OpenAQ API
+   |  (notebook Colab pengumpulan data, digabung per lokasi)
+   v
+CSV mentah, format long: data/GabunganDataset_BigData.csv
+   |  hdfs dfs -put (langkah 6, satu kali)
+   v
+HDFS /openaq/raw/GabunganDataset_BigData.csv
+   |
+   v
+[1] EDA (PySpark): gambaran data, kualitas data, pivot long ke wide, jam hilang, PM2.5 nol, visualisasi
+   |--> HDFS /openaq/clean/eda_wide        (dipakai tahap berikutnya)
+   |--> data/GabunganDataset_BigData_eda.csv + notebooks/hasil_eda/*.png   (lokal, hanya untuk dilihat)
+   v
+[2] Persiapan data (PySpark): label AQI dari PM2.5, fitur lag, fitur jam, tanpa data leakage
+   |--> HDFS /openaq/clean/aqi_fitur       (Parquet)
+   |--> data/GabunganDataset_BigData_ready.csv   (lokal, arsip)
+   v
+[3] Pemodelan (Spark MLlib): split berdasarkan waktu, Logistic Regression dan SVM linear
+   |--> HDFS /openaq/models/lr dan /svm
+   |--> evaluasi (accuracy, precision, recall, F1, macro-F1, confusion matrix), PNG, CSV hasil
 ```
 Semua komponen berjalan di Docker pada satu komputer: HDFS single-node (namenode dan datanode) dan Jupyter yang sudah berisi Spark (mode lokal).
+
+Prinsipnya: **setelah data mentah masuk HDFS, setiap tahap membaca dari HDFS dan menulis hasilnya ke HDFS.** Berkas di folder lokal `data/` dan `notebooks/` hanya salinan untuk dilihat sendiri, bukan masukan tahap berikutnya.
+
+## Pengumpulan data (Google Colab)
+Data diambil dari OpenAQ API memakai notebook Google Colab terpisah, dijalankan di luar Docker. Kodenya ada di tautan berikut:
+
+**[Notebook Colab pengumpulan data OpenAQ](https://colab.research.google.com/drive/1TK611T_v8gNNiQuSeG8iJbGastB3FhnA?usp=sharing)**
+
+| Item | Isi |
+|---|---|
+| Sumber | OpenAQ API |
+| Lokasi | Taman Tun Dr. Ismail dan Tambulaung (Malaysia) |
+| Periode | 1 Januari - 28 Oktober 2026, data per jam |
+| Parameter | `pm1`, `pm25`, `um003`, `temperature`, `relativehumidity` |
+| Keluaran | Data kedua lokasi digabung menjadi `data/GabunganDataset_BigData.csv` (format long, 71.655 baris), lalu diunggah ke HDFS pada langkah 6 |
+
+Cara memakai: buka tautan Colab, jalankan sel dari atas ke bawah, unduh CSV gabungannya, lalu letakkan di folder `data/` proyek ini. Jika notebook memerlukan API key OpenAQ, buat sendiri di akun OpenAQ dan jangan menaruhnya di repositori.
+
+## Alur notebook
+| No | Notebook | Masukan (HDFS) | Keluaran di HDFS | Keluaran lokal |
+|---|---|---|---|---|
+| 1 | `Kelompok07_eda.ipynb` | `/openaq/raw/GabunganDataset_BigData.csv` (format long, 71.655 baris) | `/openaq/clean/eda_wide` (format wide, 14.406 baris) | `data/GabunganDataset_BigData_eda.csv`, 5 gambar di `notebooks/hasil_eda/` |
+| 2 | `Kelompok07_Persiapan_Data.ipynb` | `/openaq/clean/eda_wide` | `/openaq/clean/aqi_fitur` (Parquet, 13.135 baris) | `data/GabunganDataset_BigData_ready.csv` (arsip) |
+| 3 | `Kelompok07_Minggu10_Prototipe_MLlib.ipynb` | `/openaq/clean/aqi_fitur` | `/openaq/models/lr`, `/openaq/models/svm` | `confusion_matrix_*.png`, CSV untuk dasbor |
+
+### Isi notebook EDA (`Kelompok07_eda.ipynb`)
+Seluruh perhitungan memakai Spark. Hanya hasil agregasi kecil yang diubah ke pandas untuk digambar.
+
+| Bagian | Isi |
+|---|---|
+| 1. Gambaran data | Jumlah baris dan kolom, skema, periode, cakupan wilayah, jumlah data per lokasi dan parameter |
+| 2. Kualitas data dan penanganannya | Nilai kosong, kolom konstan atau redundan, duplikasi kunci (lokasi, parameter, jam), nilai nol dan negatif, pivot long ke wide, jam yang hilang, PM2.5 bernilai 0, pencilan IQR |
+| 3. Simpan hasil pembersihan | Menyimpan data wide ke HDFS (`/openaq/clean/eda_wide`) dan ke CSV lokal `GabunganDataset_BigData_eda.csv` |
+| 4. Visualisasi eksplorasi | 5 gambar: tren rata-rata PM2.5 per bulan, pola per jam, distribusi kategori AQI per lokasi, korelasi antar variabel (Spark MLlib), boxplot berdasarkan IQR |
+
+Keputusan penanganan data di EDA:
+- Struktur long diubah menjadi wide dengan `pivot`, sehingga satu baris berisi satu lokasi pada satu jam (parameter: `pm1`, `pm25`, `um003`, `temperature`, `relativehumidity`).
+- Jam yang hilang tetap dibuat sebagai baris kosong lewat grid jam lengkap per lokasi. Nilainya tidak diisi atau dikarang.
+- PM2.5 bernilai 0 dianggap error sensor dan diubah menjadi kosong.
+- Pencilan dihitung dengan aturan IQR tetapi dipertahankan, karena bisa mencerminkan kejadian polusi nyata.
+- Bulan dan jam pada visualisasi memakai waktu lokal Malaysia (UTC+8).
+
+### Isi notebook persiapan data (`Kelompok07_Persiapan_Data.ipynb`)
+- Memeriksa jarak antar baris harus tepat 1 jam, supaya lag satu baris berarti satu jam sebelumnya.
+- **Label** dari PM2.5 jam t (EPA): 0 Baik, 1 Sedang, 2 Tidak sehat bagi kelompok sensitif, 3 Tidak sehat, 4 Sangat tidak sehat.
+- **Fitur (11):** `pm25_lag1`, `pm25_lag2`, `pm25_lag3`, `pm25_ma3`, `pm1_lag1`, `um003_lag1`, `temperature_lag1`, `relativehumidity_lag1`, `jam_sin`, `jam_cos`, `is_ttdi`.
+- PM2.5 jam yang sama tidak dipakai sebagai fitur untuk mencegah data leakage.
+- Baris yang masih memiliki nilai kosong pada fitur atau label dibuang.
 
 ## Isi repositori
 | Berkas | Fungsi |
 |---|---|
 | `docker-compose.yml` | Lingkungan: HDFS (namenode, datanode) dan Jupyter + Spark |
-| `data/GabunganDataset_BigData.csv` | Data mentah gabungan (format long, 71.655 baris) |
-| `data/GabunganDataset_BigData_eda.csv` | Data wide hasil EDA Minggu 9 (pembanding validasi) |
-| `notebooks/Kelompok07_Persiapan_Data.ipynb` | Pembersihan, pivot, label AQI, fitur lag, simpan Parquet ke HDFS |
-| `notebooks/Kelompok07_Minggu10_Prototipe_MLlib.ipynb` | Pipeline MLlib, latih, evaluasi, analisis kesalahan |
+| Notebook Colab (tautan, bukan berkas repo) | Pengambilan data dari OpenAQ API: [buka di Colab](https://colab.research.google.com/drive/1TK611T_v8gNNiQuSeG8iJbGastB3FhnA?usp=sharing) |
+| `data/GabunganDataset_BigData.csv` | Data mentah gabungan dari OpenAQ API (format long, 71.655 baris). Satu-satunya CSV yang wajib diunggah ke HDFS |
+| `data/GabunganDataset_BigData_eda.csv` | Salinan lokal hasil EDA, hanya untuk dilihat (dibuat ulang setiap EDA dijalankan) |
+| `data/GabunganDataset_BigData_ready.csv` | Salinan lokal data akhir berisi label dan fitur, dibuat notebook persiapan data (arsip) |
+| `notebooks/Kelompok07_eda.ipynb` | EDA dan pembersihan data dengan PySpark |
+| `notebooks/Kelompok07_Persiapan_Data.ipynb` | Label AQI, fitur lag, fitur jam, simpan Parquet ke HDFS |
+| `notebooks/Kelompok07_Minggu10_Prototipe_MLlib.ipynb` | Pipeline MLlib, latih, evaluasi, analisis kesalahan, ekspor hasil |
+| `notebooks/hasil_eda/` | Gambar hasil EDA (`eda_*.png`) |
 | `notebooks/confusion_matrix_*.png` | Gambar confusion matrix data uji |
 
 ## Prasyarat
@@ -65,8 +135,8 @@ Struktur yang diharapkan:
 ```
 aqi-bigdata/
   docker-compose.yml
-  data/        (dua file CSV)
-  notebooks/   (dua notebook)
+  data/        (CSV)
+  notebooks/   (tiga notebook)
 ```
 Pastikan nama file persis `docker-compose.yml` (bukan `.txt`).
 
@@ -121,7 +191,7 @@ Penjelasan komponen:
 
 | Container | Fungsi | Port di komputer |
 |---|---|---|
-| `namenode` | Pengelola metadata HDFS. Folder `./data` terpasang sebagai `/data` agar CSV mudah diunggah | 9870 (antarmuka web), 9000 (HDFS) |
+| `namenode` | Pengelola metadata HDFS. Folder `./data` terpasang sebagai `/data` agar CSV mentah mudah diunggah | 9870 (antarmuka web), 9000 (HDFS) |
 | `datanode` | Penyimpan blok data HDFS. Replikasi diatur 1 karena hanya ada satu datanode | - |
 | `jupyter` | Jupyter Lab + Spark (mode lokal). Folder `./notebooks` terpasang sebagai `/home/jovyan/work` dan `./data` sebagai `/home/jovyan/data` | 8888 |
 
@@ -139,33 +209,39 @@ Pertama kali akan mengunduh beberapa GB image. Setelah selesai, `docker compose 
 - **HDFS:** buka `http://localhost:9870`, menu *Datanodes*. Harus terlihat **1 datanode** aktif.
 - **Jupyter:** buka `http://localhost:8888`, masukkan token `kelompok07`. Folder `work` berisi notebook, folder `data` berisi CSV.
 
-### 6. Siapkan HDFS dan unggah data
+### 6. Siapkan HDFS dan unggah data mentah
 ```
 docker exec namenode hdfs dfs -mkdir -p /openaq/raw
 docker exec namenode hdfs dfs -mkdir -p /openaq/clean
 docker exec namenode hdfs dfs -chmod -R 777 /openaq
-docker exec namenode sh -c "hdfs dfs -put -f /data/*.csv /openaq/raw/"
+docker exec namenode hdfs dfs -put -f /data/GabunganDataset_BigData.csv /openaq/raw/
 docker exec namenode hdfs dfs -ls /openaq/raw
 ```
-Perintah terakhir harus menampilkan **2 file CSV**. Perintah `chmod 777` wajib, karena Jupyter berjalan sebagai user berbeda dari `root` dan perlu izin tulis untuk menyimpan Parquet dan model.
+Perintah terakhir harus menampilkan file `GabunganDataset_BigData.csv`. Perintah `chmod 777` wajib, karena Jupyter berjalan sebagai user berbeda dari `root` dan perlu izin tulis untuk menyimpan hasil olahan dan model.
+
+Langkah ini **hanya dilakukan sekali** untuk data mentah. Hasil EDA tidak perlu diunggah manual, karena notebook EDA menyimpannya sendiri ke HDFS.
 
 Struktur HDFS yang dipakai proyek:
 
-| Jalur HDFS | Isi |
-|---|---|
-| `/openaq/raw` | CSV mentah dan CSV hasil EDA |
-| `/openaq/clean/aqi_fitur` | Parquet berisi label AQI dan fitur (dibuat notebook persiapan data) |
-| `/openaq/models/lr`, `/openaq/models/svm` | Model MLlib terlatih (dibuat notebook prototipe) |
+| Jalur HDFS | Isi | Dibuat oleh |
+|---|---|---|
+| `/openaq/raw/GabunganDataset_BigData.csv` | CSV mentah, format long | Langkah 6 (manual) |
+| `/openaq/clean/eda_wide` | Data wide hasil EDA (folder berisi satu `part-*.csv` dan `_SUCCESS`) | Notebook EDA |
+| `/openaq/clean/aqi_fitur` | Parquet berisi label AQI dan fitur | Notebook persiapan data |
+| `/openaq/models/lr`, `/openaq/models/svm` | Model MLlib terlatih | Notebook prototipe |
 
-Spark di dalam container Jupyter membaca HDFS lewat alamat `hdfs://namenode:9000/...`.
+Spark di dalam container Jupyter membaca HDFS lewat alamat `hdfs://namenode:9000/...`. Hasil Spark di HDFS berupa **folder**, bukan satu file, dan `spark.read` bisa membaca folder itu langsung.
 
 ## Menjalankan notebook
 1. Buka Jupyter di `http://localhost:8888` dan masuk ke folder `work`.
-2. Jalankan berurutan:
-   1. `Kelompok07_Persiapan_Data.ipynb`: *Kernel -> Restart Kernel and Run All Cells*. Menghasilkan Parquet di `/openaq/clean/aqi_fitur` (13.135 baris).
-   2. `Kelompok07_Minggu10_Prototipe_MLlib.ipynb`: *Kernel -> Restart Kernel and Run All Cells*. Melatih model, mengevaluasi, dan membuat `confusion_matrix_*.png` di folder `notebooks`.
+2. Jalankan berurutan. Untuk tiap notebook pilih *Kernel -> Restart Kernel and Run All Cells*:
+   1. `Kelompok07_eda.ipynb`: membaca CSV mentah dari HDFS, membersihkan dan mengubah ke format wide, menyimpan hasilnya ke HDFS (`/openaq/clean/eda_wide`) dan ke CSV lokal, lalu membuat 5 gambar di `notebooks/hasil_eda/`.
+   2. `Kelompok07_Persiapan_Data.ipynb`: membaca `/openaq/clean/eda_wide` dari HDFS, membuat label dan fitur, lalu menyimpan Parquet di `/openaq/clean/aqi_fitur` (13.135 baris).
+   3. `Kelompok07_Minggu10_Prototipe_MLlib.ipynb`: melatih model, mengevaluasi, dan membuat `confusion_matrix_*.png` di folder `notebooks`.
 3. Cek hasil di HDFS:
    ```
+   docker exec namenode hdfs dfs -ls /openaq/raw
+   docker exec namenode hdfs dfs -ls /openaq/clean/eda_wide
    docker exec namenode hdfs dfs -ls /openaq/clean/aqi_fitur
    docker exec namenode hdfs dfs -ls /openaq/models
    ```
@@ -191,7 +267,7 @@ Container tidak menyala sendiri setelah komputer dimatikan, jadi `docker compose
 docker compose down -v
 docker compose up -d
 ```
-lalu ulangi langkah 6 dan jalankan kedua notebook.
+lalu ulangi langkah 6 dan jalankan ketiga notebook berurutan.
 
 ## Pemecahan masalah
 | Masalah | Penyebab dan solusi |
@@ -201,9 +277,12 @@ lalu ulangi langkah 6 dan jalankan kedua notebook.
 | `docker compose` tidak menemukan file | Terminal belum berada di folder yang berisi `docker-compose.yml`, atau nama file salah (`.txt`) |
 | Datanode tidak muncul di `localhost:9870` | Tunggu 1 menit, lalu `docker compose restart datanode` |
 | Pesan "safe mode" saat membaca HDFS | Tunggu 1 menit. Jika masih muncul: `docker exec namenode hdfs dfsadmin -safemode leave` |
-| `Permission denied` saat menyimpan Parquet atau model | Izin belum diatur. Jalankan `docker exec namenode hdfs dfs -chmod -R 777 /openaq` |
+| `Permission denied` saat menyimpan hasil atau model | Izin belum diatur. Jalankan `docker exec namenode hdfs dfs -chmod -R 777 /openaq` |
 | `Connection refused` ke `namenode:9000` di notebook | Container belum aktif. Cek `docker compose ps` dan jalankan `docker compose up -d` |
-| `hdfs dfs -ls /openaq/raw` kosong atau folder tidak ada | CSV belum diunggah, atau folder `data` kosong. Isi folder `data`, lalu ulangi langkah 6 |
+| `hdfs dfs -ls /openaq/raw` kosong atau folder tidak ada | CSV mentah belum diunggah, atau folder `data` kosong. Isi folder `data`, lalu ulangi langkah 6 |
+| Notebook EDA error `Path does not exist` untuk `GabunganDataset_BigData.csv` | CSV mentah belum ada di HDFS. Jalankan langkah 6 lebih dulu |
+| Notebook persiapan data error `Path does not exist` untuk `/openaq/clean/eda_wide` | Notebook EDA belum dijalankan sampai selesai. Jalankan EDA dulu, lalu cek dengan `hdfs dfs -ls /openaq/clean/eda_wide` |
+| Notebook EDA menyimpan CSV lokal ke folder notebook, bukan `data/` | Folder `/home/jovyan/data` tidak bisa ditulis, sehingga notebook memakai folder notebook. Ini tidak memengaruhi pipeline, karena tahap berikutnya membaca dari HDFS |
 | Jupyter tidak bisa dibuka | Pastikan container `jupyter` berstatus `Up`, dan token yang dimasukkan `kelompok07` |
 | Lambat atau container mati sendiri | RAM Docker kurang. Pada Windows (WSL2) tutup program berat, atau atur batas memori WSL lewat file `.wslconfig` |
 | Folder proyek di OneDrive bermasalah | Pindahkan folder proyek ke lokasi yang tidak disinkronkan (misalnya `C:\aqi-bigdata`) |
