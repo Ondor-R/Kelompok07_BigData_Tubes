@@ -4,58 +4,89 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kualitas Udara TTDI vs Tambulaung</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="data.js"></script>
-<script src="../data.js"></script>
+<script src="data/data.js"></script>
 <style>
-:root{--bg:#f5f2ec;--card:#fffdf9;--ink:#1c2a33;--mut:#5c6b73;--line:#ddd6c8;--acc:#1f5f8b;--err-bg:#fde8e8;--err-border:#f98080}
+:root{
+  --bg:#F3F7F9;--card:#FFFFFF;--ink:#0F2A3A;--mut:#5E7380;--line:#E1E9EE;
+  --acc:#0F7A99;--acc-soft:#E3F2F7;
+  --err-bg:#FFF4E5;--err-border:#F5C98A;
+  --r:16px
+}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
-header{padding:22px 28px 14px;border-bottom:1px solid var(--line);background:#fff}
-h1{font:600 28px/1.2 Georgia,"Times New Roman",serif;margin:0 0 4px}
-h2{font:600 17px/1.3 Georgia,serif;margin:0 0 4px}
-.sub{color:var(--mut);margin:0 0 12px}
-.filters{display:flex;flex-wrap:wrap;gap:14px;align-items:end}
-label{display:flex;flex-direction:column;font-size:13px;color:var(--mut);gap:3px}
-select,input,button{font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink)}
-button{cursor:pointer;background:#f0ebe1;border-color:#ccc}
-button:hover{background:#e2ddd2}
-.btn-primary{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:600}
-.btn-primary:hover{background:#174769}
-main{padding:18px 28px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;max-width:1280px;margin:auto}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+header{max-width:1280px;margin:auto;padding:36px 28px 8px}
+h1{font:700 clamp(24px,3.2vw,32px)/1.15 "Plus Jakarta Sans",system-ui,sans-serif;letter-spacing:-.02em;margin:0 0 8px}
+h2{font:600 16px/1.3 "Plus Jakarta Sans",system-ui,sans-serif;letter-spacing:-.01em;margin:0 0 4px}
+.sub{color:var(--mut);margin:0 0 20px;max-width:70ch}
+.spectrum{display:grid;gap:4px;margin:0 0 22px;max-width:760px}
+.spectrum div{font-size:12px;line-height:1.35;color:var(--mut)}
+.spectrum i{display:block;height:6px;border-radius:3px;margin-bottom:7px}
+.spectrum b{display:block;color:var(--ink);font-weight:600}
+.filters{display:flex;flex-wrap:wrap;gap:12px 14px;align-items:end;padding:14px 16px;background:var(--card);border:1px solid var(--line);border-radius:var(--r)}
+label{display:flex;flex-direction:column;font-size:12.5px;font-weight:500;color:var(--mut);gap:5px}
+select,input,button{font:inherit;font-size:14px;min-height:38px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+select:focus-visible,input:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+button{cursor:pointer;background:var(--acc-soft);border-color:transparent;color:var(--acc);font-weight:600;transition:background .15s}
+button:hover{background:#D2EAF2}
+.btn-primary{background:var(--acc);color:#fff}
+.btn-primary:hover{background:#0B6580}
+main{padding:16px 28px 48px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;max-width:1280px;margin:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:22px;min-width:0}
+.now{background:color-mix(in srgb,var(--k,#fff) 9%,var(--card));border-color:color-mix(in srgb,var(--k,#fff) 40%,var(--line))}
+.now .row{padding-top:10px;border-top:1px solid color-mix(in srgb,var(--k,#fff) 25%,var(--line))}
 .wide{grid-column:1/-1}
-.note{font-size:12.5px;color:var(--mut);margin:6px 0 0}
-.chip{display:inline-block;padding:2px 9px;border-radius:12px;font-weight:600;font-size:13px;border:1px solid rgba(0,0,0,.25)}
-.big{font:600 34px/1 Georgia,serif}
-.row{display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:8px}
+.note{font-size:12.5px;color:var(--mut);margin:8px 0 0;max-width:80ch}
+.chip{display:inline-block;padding:3px 11px;border-radius:999px;font-weight:600;font-size:12.5px;line-height:1.4}
+.big{margin:16px 0 8px;font-weight:300;font-size:52px;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.big small{font-size:14px;font-weight:500;letter-spacing:0;color:var(--mut);margin-left:4px}
+.row{display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:8px}
 .cv{position:relative;height:340px}.cv.s{height:260px}
-table{border-collapse:collapse;width:100%;font-size:13.5px}
-th,td{padding:4px 7px;text-align:right;border-bottom:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums}
+th,td{padding:9px 8px;text-align:right;border-bottom:1px solid var(--line)}
+th{font-weight:500;font-size:12.5px;color:var(--mut)}
 th:first-child,td:first-child{text-align:left}
-td.sel,th.sel{background:#e4eef5;font-weight:600}
-.cm td,.cm th{text-align:center;border:1px solid #fff}
+tr:last-child td{border-bottom:0}
+td.sel,th.sel{background:var(--acc-soft);color:var(--acc);font-weight:600}
+.cm{border-collapse:separate;border-spacing:4px}
+.cm td,.cm th{text-align:center;border:0;padding:12px 8px;border-radius:0}
 .cm td.d{outline:2px solid var(--ink);outline-offset:-2px}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-.lim li{margin:3px 0}
-.err-box{background:var(--err-bg);border:1px solid var(--err-border);border-radius:8px;padding:14px;margin-bottom:14px}
-.err{color:#9b1c1c;font-weight:600}
-.source-tag{display:inline-block;padding:2px 7px;font-size:11.5px;background:#e9f2f8;color:var(--acc);border-radius:4px;border:1px solid #c0d8ea;margin-left:8px;vertical-align:middle}
-@media(max-width:860px){main{grid-template-columns:1fr;padding:12px}.grid2{grid-template-columns:1fr}header{padding:16px 14px}}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.lim{margin:10px 0 0;padding-left:18px}
+.lim li{margin:9px 0;max-width:80ch}
+.err-box{background:var(--err-bg);border:1px solid var(--err-border);color:#6B4200;border-radius:12px;padding:14px 16px;margin-bottom:14px}
+.err{color:#B42318;font-weight:600}
+code{background:#EAF0F3;border-radius:6px;padding:1px 6px;font-size:12.5px}
+.source-tag{display:inline-block;padding:3px 10px;font:600 12px/1.4 "Plus Jakarta Sans",system-ui,sans-serif;letter-spacing:0;background:var(--acc-soft);color:var(--acc);border-radius:999px;margin-left:10px;vertical-align:middle}
+@media(max-width:860px){
+  header{padding:24px 16px 4px}
+  main{grid-template-columns:1fr;padding:12px 16px 32px}
+  .grid2{grid-template-columns:1fr}
+  .card{padding:18px}
+  .big{font-size:44px}
+  .spectrum div{font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <header>
   <h1>Kualitas Udara TTDI vs Tambulaung <span id="sourceTag" class="source-tag" style="display:none"></span></h1>
   <p class="sub" id="sub">Memuat data…</p>
+  <div class="spectrum" id="spectrum" role="img" aria-label="Skala kategori AQI berdasarkan PM2.5"></div>
   
   <div id="fallbackNotice" class="err-box" style="display:none">
     <div style="font-weight:600;margin-bottom:6px" id="fallbackTitle">Peringatan Akses File</div>
     <div id="fallbackDesc" style="margin-bottom:10px;font-size:13px"></div>
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
       <input type="file" id="manualCsvInput" multiple accept=".csv" style="display:none">
-      <button class="btn-primary" onclick="document.getElementById('manualCsvInput').click()">📂 Pilih File CSV Manual (dari folder data/)</button>
-      <span style="font-size:12px;color:var(--mut)">Atau jalankan: <code>cd dashboard && python -m http.server 8000</code></span>
+      <button class="btn-primary" onclick="document.getElementById('manualCsvInput').click()">Pilih file CSV manual (dari folder data/)</button>
+      <span style="font-size:12px;color:var(--mut)">Atau jalankan: <code>cd dashboard &amp;&amp; python -m http.server 8000</code></span>
     </div>
   </div>
 
@@ -68,8 +99,8 @@ td.sel,th.sel{background:#e4eef5;font-weight:600}
   </div>
 </header>
 <main>
-  <section class="card" id="c0"></section>
-  <section class="card" id="c1"></section>
+  <section class="card now" id="c0"></section>
+  <section class="card now" id="c1"></section>
 
   <section class="card wide">
     <h2>PM2.5 per jam dengan pita kategori AQI</h2>
@@ -117,13 +148,33 @@ td.sel,th.sel{background:#e4eef5;font-weight:600}
 const $=s=>document.querySelector(s);
 const LOC=['Taman Tun Dr. Ismail','Tambulaung'],SH={'Taman Tun Dr. Ismail':'TTDI','Tambulaung':'Tambulaung'};
 const MOD={lr:'Logistic Regression',svm:'SVM linear (OvR LinearSVC)'},MS={lr:'Logistic Regression',svm:'SVM linear'};
-const COL=['#00E400','#FFFF00','#FF7E00','#FF0000','#8F3F97'],TXT=['#000','#000','#000','#fff','#fff'];
-const LC={'Taman Tun Dr. Ismail':'#1f5f8b','Tambulaung':'#a8480f'};
+// Warna pool — cukup untuk 5+ kelas; dipotong sesuai jumlah kelas di CSV
+const COL_POOL=['#34C38F','#F5D547','#F59E42','#E5484D','#8E4EC6','#555'];
+const TXT_POOL=['#053B2A','#4A3B00','#4A2500','#fff','#fff','#fff'];
+const LC={'Taman Tun Dr. Ismail':'#B3202A','Tambulaung':'#2F7DD1'};
 const BLN=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
 const CSV_FILES=['prediksi_per_jam','metrik_model','confusion_matrix_uji','metrik_per_kelas_uji','akurasi_per_lokasi_uji','tren_bulanan','kelas_aqi'];
 
-const f4=v=>(+v).toFixed(4),id=v=>(+v).toLocaleString('id-ID');
+if(window.Chart){try{
+  Chart.defaults.font.family='"Plus Jakarta Sans",system-ui,sans-serif';Chart.defaults.font.size=12;
+  Chart.defaults.color='#5E7380';Chart.defaults.borderColor='#E8EEF2';
+  Chart.defaults.scale.border.display=false;
+  Object.assign(Chart.defaults.plugins.legend.labels,{usePointStyle:true,boxWidth:10,boxHeight:10,padding:16});
+  const gl0=Chart.defaults.plugins.legend.labels.generateLabels;
+  Chart.defaults.plugins.legend.labels.generateLabels=function(chart){
+    return gl0.call(this,chart).map(it=>{
+      const off=it.hidden,c=it.strokeStyle;
+      return Object.assign(it,{hidden:false,pointStyle:'circle',lineWidth:2,
+        fillStyle:off?'#FFFFFF':c,strokeStyle:off?'#B8C4CC':c,fontColor:off?'#8A9BA6':'#0F2A3A'});
+    });
+  };
+  Object.assign(Chart.defaults.plugins.tooltip,{backgroundColor:'#0F2A3A',padding:10,cornerRadius:8,boxPadding:4});
+}catch(e){console.warn('Gaya Chart.js default tidak diterapkan:',e.message)}}
+
+const f4=v=>(+v).toFixed(4),fid=v=>(+v).toLocaleString('id-ID');
 let D={},rows=[],byLoc={},S={loc:'all',m:'lr',from:'',to:''},hc,dc,tc,sel=null;
+// Dinamis: jumlah kelas, warna, dan indeks dibaca dari kelas_aqi.csv
+let NK=0, COL=[], TXT=[], KLAS_IDX=[];
 
 function parseCsv(text){
   const lines=text.trim().split(/\r?\n/).filter(l=>l.trim().length>0);
@@ -137,7 +188,7 @@ function parseCsv(text){
 }
 
 async function probeCsvDir(){
-  const candidateDirs=['.', 'data', '../data','dashboard/data','/dashboard/data','/data'];
+  const candidateDirs=['data','.','../data','dashboard/data','/dashboard/data','/data'];
   for(const dir of candidateDirs){
     try{
       const u=(dir==='.'?'':(dir+'/'))+'kelas_aqi.csv';
@@ -182,7 +233,12 @@ function loadDataFromBundle(){
 
 const ms=s=>Date.parse(s.replace(' ','T')+'Z');
 const fmt=t=>{const d=new Date(t);return d.getUTCDate()+' '+BLN[d.getUTCMonth()]+' '+d.getUTCFullYear()+' '+d.toISOString().slice(11,16)};
-const chip=k=>(D.kelas && D.kelas[k]) ? `<span class="chip" style="background:${COL[k]};color:${TXT[k]}">${D.kelas[k].nama}</span>` : `<span class="chip">Kelas ${k}</span>`;
+const chip=k=>{
+  const idx=KLAS_IDX.indexOf(k);
+  if(idx>=0 && D.kelas && D.kelas[idx])
+    return `<span class="chip" style="background:${COL[idx]};color:${TXT[idx]}">${D.kelas[idx].nama}</span>`;
+  return `<span class="chip" style="background:#ccc;color:#333">Kelas ${k}</span>`;
+};
 
 function setupDashboard(raw, sourceDesc){
   $('#fallbackNotice').style.display='none';
@@ -198,6 +254,12 @@ function setupDashboard(raw, sourceDesc){
     trend: raw.tren_bulanan,
     kelas: raw.kelas_aqi.slice().sort((x,y)=>(+x.label)-(+y.label))
   };
+
+  // Jumlah kelas dinamis
+  NK=D.kelas.length;
+  KLAS_IDX=D.kelas.map(k=>+k.label);
+  COL=COL_POOL.slice(0,NK);
+  TXT=TXT_POOL.slice(0,NK);
 
   rows=D.pred.map(r=>({l:r.location_name,t:ms(r.ts_local),d:r.ts_local.slice(0,10),pm:+r.pm25,y:+r.label,lr:+r.pred_lr,svm:+r.pred_svm,uji:r.bagian==='uji'}));
   byLoc={};
@@ -220,13 +282,13 @@ function setupDashboard(raw, sourceDesc){
   $('#reset').onclick=()=>{setRange();renderAll()};
   $('#cmMode').onchange=renderCM;
 
+  renderSpectrum();
   buildTrend();
   renderAll();
   renderLim();
 }
 
 async function init(){
-  // 1. Try loading directly from HTTP CSV files
   try {
     const res = await loadDataFromHttp();
     setupDashboard(res.raw, res.source);
@@ -235,7 +297,6 @@ async function init(){
     console.warn('Gagal memuat langsung via HTTP:', httpErr.message);
   }
 
-  // 2. Try loading from bundled data.js (works on file:// protocol)
   try {
     const bundleRes = loadDataFromBundle();
     if(bundleRes){
@@ -251,14 +312,12 @@ async function init(){
     console.warn('Gagal memuat dari bundle:', bundleErr.message);
   }
 
-  // 3. Fallback: prompt manual selection
   $('#sub').innerHTML='<span class="err">Gagal memuat file CSV otomatis. Jalankan lewat server lokal (<code>python -m http.server 8000</code>) dari folder dashboard atau pilih file CSV di bawah.</span>';
   $('#fallbackNotice').style.display='block';
   $('#fallbackTitle').textContent='Gagal Memuat File CSV';
   $('#fallbackDesc').textContent='Browser tidak dapat membaca file CSV (biasanya terjadi jika membuka file HTML langsung tanpa server lokal karena restriksi CORS). Silakan pilih 7 file CSV dari folder data/ secara manual menggunakan tombol di bawah ini:';
 }
 
-// Manual file picker handling
 $('#manualCsvInput').onchange=async e=>{
   const files=Array.from(e.target.files);
   if(files.length===0) return;
@@ -278,15 +337,28 @@ $('#manualCsvInput').onchange=async e=>{
   setupDashboard(raw, 'File CSV Manual');
 };
 
+function renderSpectrum(){
+  $('#spectrum').style.gridTemplateColumns='repeat('+NK+',1fr)';
+  $('#spectrum').innerHTML=D.kelas.map((k,i)=>{
+    const hi=k.batas_atas_pm25?fid(k.batas_atas_pm25):'';
+    const lo=i?D.kelas[i-1].batas_atas_pm25?fid(D.kelas[i-1].batas_atas_pm25):'':'';
+    let r;
+    if(!i) r=hi?'≤ '+hi+' µg/m³':'';
+    else if(i===NK-1) r=lo?'> '+lo+' µg/m³':'> batas sebelumnya';
+    else r=(lo&&hi)?(lo+'–'+hi+' µg/m³'):'';
+    return `<div><i style="background:${COL[i]}"></i><b>${k.nama}</b>${r}</div>`}).join('');
+}
 function setRange(){S.from=S.min;S.to=S.max;syncDates()}
 function syncDates(){['fFrom','fTo'].forEach((i,k)=>{const e=$('#'+i);e.min=S.min;e.max=S.max;e.value=k?S.to:S.from})}
 function renderAll(){renderCards();renderHourly();renderDist();renderModel();renderCM()}
 
 function renderCards(){
   LOC.forEach((l,i)=>{
-    const r=byLoc[l][byLoc[l].length-1],p=r[S.m];
-    $('#c'+i).innerHTML=`<h2>${SH[l]}</h2><p class="note" style="margin:0">Jam terakhir dalam data: ${fmt(r.t)} (waktu lokal, UTC+8)</p>
-    <div class="row"><span class="big">${r.pm.toFixed(1)}<small style="font-size:14px"> µg/m³</small></span></div>
+    const r=byLoc[l][byLoc[l].length-1],p=r[S.m],el=$('#c'+i);
+    const cidx=KLAS_IDX.indexOf(r.y);
+    el.style.setProperty('--k',cidx>=0?COL[cidx]:'#ccc');
+    el.innerHTML=`<h2>${SH[l]}</h2><p class="note" style="margin:0">Jam terakhir dalam data: ${fmt(r.t)} (waktu lokal, UTC+8)</p>
+    <p class="big">${r.pm.toFixed(1)}<small>µg/m³</small></p>
     <div class="row"><span>Kategori asli</span>${chip(r.y)}</div>
     <div class="row"><span>Prediksi ${MS[S.m]}</span><span>${chip(p)} <small>${p===r.y?'sesuai':'berbeda'}</small></span></div>
     <p class="note">Prediksi untuk jam ini berdasarkan jam-jam sebelumnya, bukan ramalan jam berikutnya. Jam ini termasuk data ${r.uji?'uji':'latih'}.</p>`;
@@ -295,10 +367,12 @@ function renderCards(){
 
 const bands={id:'bands',beforeDatasetsDraw(c){
   const {ctx,chartArea:a,scales:{y}}=c;ctx.save();
-  D.kelas.forEach((k,i)=>{const lo=i?+D.kelas[i-1].batas_atas_pm25:0,hi=+k.batas_atas_pm25;
+  D.kelas.forEach((k,i)=>{
+    const lo=i?+D.kelas[i-1].batas_atas_pm25:0;
+    const hi=k.batas_atas_pm25?+k.batas_atas_pm25:y.max;
     const y1=y.getPixelForValue(Math.min(hi,y.max)),y0=y.getPixelForValue(lo);if(y1>=y0)return;
-    ctx.fillStyle=COL[i]+'44';ctx.fillRect(a.left,y1,a.right-a.left,y0-y1)});
-  if(sel){ctx.fillStyle='rgba(31,95,139,.15)';ctx.fillRect(Math.min(sel[0],sel[1]),a.top,Math.abs(sel[1]-sel[0]),a.bottom-a.top)}
+    ctx.fillStyle=COL[i]+'33';ctx.fillRect(a.left,y1,a.right-a.left,y0-y1)});
+  if(sel){ctx.fillStyle='rgba(15,122,153,.14)';ctx.fillRect(Math.min(sel[0],sel[1]),a.top,Math.abs(sel[1]-sel[0]),a.bottom-a.top)}
   ctx.restore()}};
 
 function renderHourly(){
@@ -308,7 +382,7 @@ function renderHourly(){
     for(const r of byLoc[l]){if(r.d<S.from||r.d>S.to)continue;
       if(p!==null&&r.t-p>36e5)pts.push({x:(p+r.t)/2,y:null});
       pts.push({x:r.t,y:r.pm,r});p=r.t}
-    ds.push({label:SH[l],data:pts,borderColor:LC[l],borderWidth:1.3,pointRadius:0,spanGaps:false,borderDash:l===LOC[1]?[5,3]:[]});
+    ds.push({label:SH[l],data:pts,borderColor:LC[l],borderWidth:1.6,pointRadius:0,spanGaps:false});
   });
   if(hc){hc.data.datasets=ds;hc.options.scales.x.min=lo;hc.options.scales.x.max=hi;hc.update('none');return}
   hc=new Chart($('#hourly'),{type:'line',data:{datasets:ds},plugins:[bands],options:{
@@ -317,7 +391,10 @@ function renderHourly(){
       y:{min:0,max:230,title:{display:true,text:'PM2.5 (µg/m³)'}}},
     plugins:{tooltip:{callbacks:{
       title:i=>fmt(i[0].parsed.x),
-      label:c=>{const r=c.raw.r;if(!r)return '';return [`${c.dataset.label}: PM2.5 ${r.pm} µg/m³`,`Kategori asli: ${D.kelas[r.y].nama}`,`Prediksi ${MS[S.m]}: ${D.kelas[r[S.m]].nama}${r.uji?'':' (jam latih, terlalu optimistis)'}`]}}}}}});
+      label:c=>{const r=c.raw.r;if(!r)return '';
+        const kidx=KLAS_IDX.indexOf(r.y),pidx=KLAS_IDX.indexOf(r[S.m]);
+        const kname=kidx>=0?D.kelas[kidx].nama:'?', pname=pidx>=0?D.kelas[pidx].nama:'?';
+        return [`${c.dataset.label}: PM2.5 ${r.pm} µg/m³`,`Kategori asli: ${kname}`,`Prediksi ${MS[S.m]}: ${pname}${r.uji?'':' (jam latih, terlalu optimistis)'}`]}}}}}});
   const cv=$('#hourly');let down=null;
   cv.addEventListener('mousedown',e=>{down=e.offsetX;sel=[down,down]});
   cv.addEventListener('mousemove',e=>{if(down!==null){sel=[down,e.offsetX];hc.draw()}});
@@ -330,7 +407,7 @@ function renderHourly(){
 function buildTrend(){
   if(tc){tc.destroy()}
   const m=[...new Set(D.trend.map(r=>r.bulan))].sort();
-  tc=new Chart($('#trend'),{type:'line',data:{labels:m,datasets:LOC.map(l=>({label:SH[l],borderColor:LC[l],backgroundColor:LC[l],borderDash:l===LOC[1]?[5,3]:[],tension:.2,
+  tc=new Chart($('#trend'),{type:'line',data:{labels:m,datasets:LOC.map(l=>({label:SH[l],borderColor:LC[l],backgroundColor:LC[l],tension:.3,borderWidth:2,pointRadius:2.5,
     data:m.map(b=>{const r=D.trend.find(x=>x.location_name===l&&x.bulan===b);return r?+r.pm25_rata_rata:null})}))},
     options:{maintainAspectRatio:false,scales:{y:{beginAtZero:true,title:{display:true,text:'PM2.5 rata-rata (µg/m³)'}}},
       plugins:{tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${c.parsed.y.toFixed(1)} µg/m³`}}}}});
@@ -338,43 +415,63 @@ function buildTrend(){
 }
 
 function renderDist(){
-  const ls=S.loc==='all'?LOC:[S.loc],cnt=ls.map(l=>{const c=[0,0,0,0,0];byLoc[l].forEach(r=>{if(r.d>=S.from&&r.d<=S.to)c[r.y]++});return c});
-  const ds=D.kelas.map((k,i)=>({label:k.nama,backgroundColor:COL[i],borderColor:'#333',borderWidth:.6,
+  const ls=S.loc==='all'?LOC:[S.loc];
+  const cnt=ls.map(l=>{
+    const c=new Array(NK).fill(0);
+    byLoc[l].forEach(r=>{
+      if(r.d>=S.from&&r.d<=S.to){
+        const idx=KLAS_IDX.indexOf(r.y);
+        if(idx>=0) c[idx]++;
+      }
+    });
+    return c;
+  });
+  const ds=D.kelas.map((k,i)=>({label:k.nama,backgroundColor:COL[i],borderColor:'#fff',borderWidth:2,borderRadius:4,borderSkipped:false,maxBarThickness:40,
     data:cnt.map(c=>{const t=c.reduce((a,b)=>a+b,0);return t?100*c[i]/t:0}),n:cnt.map(c=>c[i])}));
   const data={labels:ls.map(l=>SH[l]),datasets:ds};
   if(dc){dc.data=data;dc.update('none');return}
   dc=new Chart($('#dist'),{type:'bar',data,options:{indexAxis:'y',maintainAspectRatio:false,animation:false,
     scales:{x:{stacked:true,max:100,title:{display:true,text:'% jam'}},y:{stacked:true}},
-    plugins:{tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${c.parsed.x.toFixed(1)}% (${id(c.dataset.n[c.dataIndex])} jam)`}}}}});
+    plugins:{tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${c.parsed.x.toFixed(1)}% (${fid(c.dataset.n[c.dataIndex])} jam)`}}}}});
 }
 
 function renderModel(){
-  const M=MOD[S.m],g=(m,k)=>D.met.find(r=>r.model===m&&r.bagian==='uji')[k];
+  const M=MOD[S.m],g=(m,k)=>{const r=D.met.find(r=>r.model===m&&r.bagian==='uji');return r?r[k]:'—'};
   const mt=[['accuracy','Accuracy'],['precision_weighted','Precision (weighted)'],['recall_weighted','Recall (weighted)'],['f1_weighted','F1 (weighted)'],['f1_macro','F1 macro']];
   $('#tMet').innerHTML=`<tr><th>Metrik (data uji)</th>${['lr','svm'].map(k=>`<th class="${k===S.m?'sel':''}">${MS[k]}</th>`).join('')}</tr>`+
     mt.map(([k,n])=>`<tr><td>${n}</td>${['lr','svm'].map(m=>`<td class="${m===S.m?'sel':''}">${f4(g(MOD[m],k))}</td>`).join('')}</tr>`).join('');
-  $('#locAcc').textContent='Akurasi uji '+MS[S.m]+': '+D.acc.filter(r=>r.model===M).map(r=>SH[r.location_name]+' '+f4(r.akurasi)+' (n='+id(r.n)+')').join('; ');
+  const accRows=D.acc.filter(r=>r.model===M);
+  $('#locAcc').textContent='Akurasi uji '+MS[S.m]+': '+accRows.map(r=>SH[r.location_name]+' '+f4(r.akurasi)+' (n='+fid(r.n)+')').join('; ');
+  const clsRows=D.cls.filter(r=>r.model===M).sort((a,b)=>(+a.kelas)-(+b.kelas));
   $('#tCls').innerHTML=`<tr><th>Kelas (${MS[S.m]})</th><th>Precision</th><th>Recall</th><th>F1</th><th>Support</th></tr>`+
-    D.cls.filter(r=>r.model===M).sort((a,b)=>a.kelas-b.kelas).map(r=>`<tr><td>${chip(+r.kelas)}</td><td>${f4(r.precision)}</td><td>${f4(r.recall)}</td><td>${f4(r.f1)}</td><td>${id(r.support)}</td></tr>`).join('');
+    clsRows.map(r=>`<tr><td>${chip(+r.kelas)}</td><td>${f4(r.precision)}</td><td>${f4(r.recall)}</td><td>${f4(r.f1)}</td><td>${fid(r.support)}</td></tr>`).join('');
 }
 
 function renderCM(){
-  const M=MOD[S.m],p=$('#cmMode').value==='p',m=[0,1,2,3,4].map(i=>[0,1,2,3,4].map(j=>{const r=D.cm.find(x=>x.model===M&&+x.label_asli===i&&+x.prediksi===j);return r?+r.jumlah:0}));
+  const M=MOD[S.m],pMode=$('#cmMode').value==='p';
+  const m=KLAS_IDX.map(i=>KLAS_IDX.map(j=>{const r=D.cm.find(x=>x.model===M&&+x.label_asli===i&&+x.prediksi===j);return r?+r.jumlah:0}));
   $('#cmT').textContent='Confusion matrix: '+MS[S.m];
   $('#cm').innerHTML='<tr><th>Asli \\ Prediksi</th>'+D.kelas.map(k=>`<th>${k.nama}</th>`).join('')+'</tr>'+
     m.map((r,i)=>{const t=r.reduce((a,b)=>a+b,0);return `<tr><th style="text-align:left">${D.kelas[i].nama}</th>`+r.map((v,j)=>{const a=t?v/t:0;
-      return `<td class="${i===j?'d':''}" style="background:rgba(31,95,139,${(a*.9).toFixed(2)});color:${a>.5?'#fff':'#1c2a33'}" title="${id(v)} jam (${(100*a).toFixed(1)}% dari baris)">${p?(100*a).toFixed(1)+'%':id(v)}</td>`}).join('')+'</tr>'}).join('');
+      return `<td class="${i===j?'d':''}" style="background:linear-gradient(rgba(15,122,153,${(a*.95).toFixed(2)}),rgba(15,122,153,${(a*.95).toFixed(2)})),#EEF3F6;color:${a>.5?'#fff':'#0F2A3A'}" title="${fid(v)} jam (${(100*a).toFixed(1)}% dari baris)">${pMode?(100*a).toFixed(1)+'%':fid(v)}</td>`}).join('')+'</tr>'}).join('');
 }
 
 function renderLim(){
-  const c=(s,k)=>rows.filter(r=>r.uji===s&&r.y===k).length;
-  $('#lim').innerHTML=[
+  const countByClass=(isUji,k)=>rows.filter(r=>r.uji===isUji&&r.y===k).length;
+  const items=[
    'Hanya dua titik sensor, sehingga hasil tidak mewakili seluruh Malaysia.',
-   `Kelas Sangat tidak sehat hanya ${id(c(false,4))} jam di data latih, tetapi ${id(c(true,4))} jam di data uji. Recall kelas ini tinggi namun precision rendah, sehingga banyak alarm palsu; lihat precision dan recall per kelas, bukan hanya accuracy.`,
    'Dashboard hanya menunjukkan kapan dan seberapa buruk PM2.5 memburuk. Data (PM2.5, PM1, UM003, suhu, kelembapan di dua titik) tidak cukup untuk menyimpulkan penyebabnya; kaitan dengan asap lintas batas hanya mungkin, bukan terbukti.',
    'Data latih (Jan–Agu) dan data uji (Sep–Okt) berbeda distribusi; bulan terburuk jatuh di data uji sehingga kinerja uji lebih rendah daripada kinerja latih.',
    'Model adalah prototipe baseline dengan parameter default tanpa tuning. Data berupa snapshot statis, ada jam yang hilang (celah terpanjang sekitar 52 jam di Tambulaung).'
-  ].map(t=>'<li>'+t+'</li>').join('');
+  ];
+  // Tambahkan info kelas langka jika ada
+  D.kelas.forEach((k,i)=>{
+    const lbl=KLAS_IDX[i];
+    const nLatih=countByClass(false,lbl), nUji=countByClass(true,lbl);
+    if(nLatih<50 && nUji>0)
+      items.splice(1,0,`Kelas "${k.nama}" hanya ${fid(nLatih)} jam di data latih, tetapi ${fid(nUji)} jam di data uji. Lihat precision dan recall per kelas, bukan hanya accuracy.`);
+  });
+  $('#lim').innerHTML=items.map(t=>'<li>'+t+'</li>').join('');
 }
 
 init();
