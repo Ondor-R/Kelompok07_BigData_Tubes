@@ -270,8 +270,8 @@ lalu ulangi langkah 6 dan jalankan ketiga notebook berurutan.
 ## Ringkasan hasil (data uji, Sep-Okt 2026)
 | Model | Accuracy | Macro-F1 |
 |---|---|---|
-| Logistic Regression | 0,671 | 0,667 |
-| SVM linear (OvR LinearSVC) | 0,526 | 0,533 |
+| Logistic Regression | 0,873 | 0,867 |
+| SVM linear (OvR LinearSVC) | 0,758 | 0,745 |
 
 Split berdasarkan waktu (latih Jan-Agu, uji Sep-Okt), parameter default, bobot kelas lewat `weightCol`.
 Analisis kesalahan ada di bagian akhir notebook prototipe.
