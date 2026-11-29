@@ -105,7 +105,7 @@ code{background:#EAF0F3;border-radius:6px;padding:1px 6px;font-size:12.5px}
   <section class="card wide">
     <h2>PM2.5 per jam dengan pita kategori AQI</h2>
     <div class="cv"><canvas id="hourly"></canvas></div>
-    <p class="note">Seret pada grafik untuk memperbesar rentang tanggal. Garis terputus di jam yang tidak ada datanya. Waktu lokal Malaysia (UTC+8). Tooltip menandai jam latih, karena prediksi pada data latih terlalu optimistis.</p>
+    <p class="note">Seret pada grafik untuk memperbesar rentang tanggal. Garis terputus di jam yang tidak ada datanya. Waktu lokal Malaysia (UTC+8). Tooltip menandai jam latih, karena prediksi pada data latih terlalu optimistis. <span style="color:#B5410A;font-weight:600">Blok oranye bergaris putus</span> = periode karhutla Indonesia 2026 yang dianalisis (1 Juli–28 Oktober, sampai jam terakhir data sensor). Hotspot nasional memuncak sekitar akhir Agustus (20.378 titik pada 29 Agu) dan turun tajam pada akhir September. Sumber: <a href="https://sipongi.gakkum.kehutanan.go.id/" target="_blank" rel="noopener">SiPongi Kemenhut</a>, BMKG, dan BNPB.</p>
   </section>
 
   <section class="card">
@@ -365,6 +365,8 @@ function renderCards(){
   });
 }
 
+// Periode puncak karhutla Indonesia 2026 (ubah tanggal di sini bila ingin jendela lain)
+const KARHUTLA={from:'2026-07-01',to:'2026-10-28',label:'Periode karhutla Indonesia (1 Jul–28 Okt 2026)'};
 const bands={id:'bands',beforeDatasetsDraw(c){
   const {ctx,chartArea:a,scales:{y}}=c;ctx.save();
   D.kelas.forEach((k,i)=>{
@@ -372,6 +374,14 @@ const bands={id:'bands',beforeDatasetsDraw(c){
     const hi=k.batas_atas_pm25?+k.batas_atas_pm25:y.max;
     const y1=y.getPixelForValue(Math.min(hi,y.max)),y0=y.getPixelForValue(lo);if(y1>=y0)return;
     ctx.fillStyle=COL[i]+'33';ctx.fillRect(a.left,y1,a.right-a.left,y0-y1)});
+  {const x=c.scales.x,t0=Date.parse(KARHUTLA.from+'T00:00:00Z'),t1=Date.parse(KARHUTLA.to+'T00:00:00Z')+864e5;
+   const xa=Math.max(a.left,x.getPixelForValue(t0)),xb=Math.min(a.right,x.getPixelForValue(t1));
+   if(xb>xa){ctx.fillStyle='rgba(232,89,12,.20)';ctx.fillRect(xa,a.top,xb-xa,a.bottom-a.top);
+     ctx.strokeStyle='#E8590C';ctx.lineWidth=1.5;ctx.setLineDash([5,4]);
+     ctx.beginPath();ctx.moveTo(xa,a.top);ctx.lineTo(xa,a.bottom);ctx.moveTo(xb,a.top);ctx.lineTo(xb,a.bottom);ctx.stroke();ctx.setLineDash([]);
+     ctx.fillStyle='#B5410A';ctx.font='600 11.5px "Plus Jakarta Sans",system-ui,sans-serif';ctx.textBaseline='top';
+     const tx=KARHUTLA.label;ctx.textAlign=(xb-xa)>ctx.measureText(tx).width+12?'center':'left';
+     ctx.fillText(tx,ctx.textAlign==='center'?(xa+xb)/2:xa+4,a.top+6)}}
   if(sel){ctx.fillStyle='rgba(15,122,153,.14)';ctx.fillRect(Math.min(sel[0],sel[1]),a.top,Math.abs(sel[1]-sel[0]),a.bottom-a.top)}
   ctx.restore()}};
 
