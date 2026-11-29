@@ -15,6 +15,8 @@ Data diambil dari OpenAQ API, dieksplorasi dan dibersihkan dengan PySpark (EDA),
 lalu dipakai untuk membandingkan **Logistic Regression** dan **SVM linear** (`OneVsRest(LinearSVC)`) memakai Spark MLlib.
 SVM kernel RBF tidak tersedia di MLlib, sehingga prototipe memakai SVM linear.
 
+Label AQI di Parquet tetap 5 tingkat, tetapi pada tahap pemodelan kelas 3 (Tidak sehat) dan kelas 4 (Sangat tidak sehat) **digabung menjadi satu kelas**, sehingga model memprediksi **4 kelas**. Alasannya: kelas 4 hanya punya 12 jam di data latih (dari sekitar 5 kejadian), terlalu sedikit untuk dipelajari model.
+
 ## Diagram arsitektur pipeline
 <img width="1800" height="2302" alt="diagram_arsitektur_pipeline" src="https://github.com/user-attachments/assets/f3a5a440-57cd-406b-a991-db7277c8094e" />
 
@@ -42,7 +44,7 @@ Cara memakai: buka tautan Colab, jalankan sel dari atas ke bawah, unduh CSV gabu
 |---|---|---|---|---|
 | 1 | `Kelompok07_eda.ipynb` | `/openaq/raw/GabunganDataset_BigData.csv` (format long, 71.655 baris) | `/openaq/clean/eda_wide` (format wide, 14.406 baris) | `data/GabunganDataset_BigData_eda.csv`, 5 gambar di `notebooks/hasil_eda/` |
 | 2 | `Kelompok07_Persiapan_Data.ipynb` | `/openaq/clean/eda_wide` | `/openaq/clean/aqi_fitur` (Parquet, 13.135 baris) | `data/GabunganDataset_BigData_ready.csv` (arsip) |
-| 3 | `Kelompok07_Minggu10_Prototipe_MLlib.ipynb` | `/openaq/clean/aqi_fitur` | `/openaq/models/lr`, `/openaq/models/svm` | `confusion_matrix_*.png`, CSV untuk dasbor |
+| 3 | `Kelompok07_Minggu10_Prototipe_MLlib.ipynb` | `/openaq/clean/aqi_fitur` | `/openaq/models/lr`, `/openaq/models/svm` (model 4 kelas) | `confusion_matrix_*.png`, CSV untuk dasbor |
 
 ### Isi notebook EDA (`Kelompok07_eda.ipynb`)
 Seluruh perhitungan memakai Spark. Hanya hasil agregasi kecil yang diubah ke pandas untuk digambar.
@@ -63,10 +65,26 @@ Keputusan penanganan data di EDA:
 
 ### Isi notebook persiapan data (`Kelompok07_Persiapan_Data.ipynb`)
 - Memeriksa jarak antar baris harus tepat 1 jam, supaya lag satu baris berarti satu jam sebelumnya.
-- **Label** dari PM2.5 jam t (EPA): 0 Baik, 1 Sedang, 2 Tidak sehat bagi kelompok sensitif, 3 Tidak sehat, 4 Sangat tidak sehat.
+- **Label** dari PM2.5 jam t (EPA, tingkat 0-4 yang muncul di data): 0 Baik, 1 Sedang, 2 Tidak sehat bagi kelompok sensitif, 3 Tidak sehat, 4 Sangat tidak sehat. Parquet menyimpan label ini apa adanya (5 tingkat); penggabungan kelas dilakukan di notebook prototipe.
 - **Fitur (11):** `pm25_lag1`, `pm25_lag2`, `pm25_lag3`, `pm25_ma3`, `pm1_lag1`, `um003_lag1`, `temperature_lag1`, `relativehumidity_lag1`, `jam_sin`, `jam_cos`, `is_ttdi`.
 - PM2.5 jam yang sama tidak dipakai sebagai fitur untuk mencegah data leakage.
 - Baris yang masih memiliki nilai kosong pada fitur atau label dibuang.
+
+### Isi notebook prototipe (`Kelompok07_Minggu10_Prototipe_MLlib.ipynb`)
+- **Penggabungan kelas:** label 3 dan 4 digabung menjadi kelas 3, sehingga ada 4 kelas:
+
+  | Kelas | Nama | PM2.5 (µg/m³) |
+  |---|---|---|
+  | 0 | Baik | <= 9,0 |
+  | 1 | Sedang | 9,1 - 35,4 |
+  | 2 | Tidak sehat bagi kelompok sensitif | 35,5 - 55,4 |
+  | 3 | Tidak sehat atau lebih buruk | > 55,4 |
+
+- **Split berdasarkan waktu:** latih Jan-Agu 2026 (10.487 baris), uji Sep-Okt 2026 (2.648 baris). Tidak diacak, karena model harus meramalkan jam yang lebih baru daripada data latihnya.
+- **Sebaran kelas** (latih / uji): kelas 0 = 3.080 / 312, kelas 1 = 4.492 / 707, kelas 2 = 2.502 / 688, kelas 3 = 413 / 941. Kelas 3 jauh lebih banyak di data uji (musim jerebu Sep-Okt) daripada di data latih.
+- **Bobot kelas** lewat `weightCol`, dilunakkan dari rumus *balanced* penuh: akar dari `jumlah_baris_latih / (jumlah_kelas x jumlah_baris_kelas_itu)`, dengan batas atas 5. Nilai acuan: 0 = 0,92, 1 = 0,76, 2 = 1,02, 3 = 2,52. Dengan 5 kelas, bobot *balanced* penuh untuk kelas 4 mencapai 174,78 (dari 12 baris), yang membuat model terlalu sering menebak kelas 4.
+- **Pipeline MLlib:** `VectorAssembler`, `StandardScaler` (dihitung dari data latih saja), lalu `LogisticRegression` (multinomial) atau `OneVsRest(LinearSVC)`. Parameter model memakai nilai default.
+- **Evaluasi:** accuracy, precision, recall, dan F1 berbobot, macro-F1, confusion matrix, metrik per kelas, akurasi per lokasi, dan analisis kesalahan. Hasilnya diekspor sebagai CSV untuk dasbor.
 
 ## Isi repositori
 | Berkas | Fungsi |
@@ -91,6 +109,25 @@ Keputusan penanganan data di EDA:
 | Virtualisasi | Aktif di BIOS (umumnya sudah aktif) |
 | Perangkat lunak | Docker Desktop (Windows/macOS) atau Docker Engine + plugin Compose (Linux) |
 | Internet | Diperlukan saat pertama kali menjalankan untuk mengunduh image (sekitar 10-30 menit) |
+
+## Versi lingkungan
+| Komponen | Versi | Keterangan |
+|---|---|---|
+| Apache Spark (PySpark) | 4.2.1 | Mode lokal di dalam container Jupyter. Dicetak `spark.version` di tiap notebook |
+| Python | 3.13.18 | Kernel "Python 3 (ipykernel)" pada container Jupyter |
+| Hadoop (HDFS) | 3.2.1 | Image `bde2020/hadoop-namenode` dan `bde2020/hadoop-datanode` tag `2.0.0-hadoop3.2.1-java8` |
+| Java (container HDFS) | 8 | Dari tag image HDFS di atas |
+| Jupyter + Spark | `quay.io/jupyter/pyspark-notebook:latest` | Tag `latest` tidak dikunci, sehingga versi pustaka bisa berubah jika image diunduh ulang |
+| Konfigurasi Spark | `spark.sql.session.timeZone=UTC` | Notebook prototipe juga memakai `spark.sql.shuffle.partitions=8` |
+| Docker dan Docker Compose | Sesuai komputer masing-masing | Cek dengan `docker --version` dan `docker compose version` |
+
+Versi `numpy`, `pandas`, `matplotlib`, dan Java di container Jupyter mengikuti image Jupyter. Untuk melihat versi persisnya pada komputer Anda:
+```
+docker exec jupyter python -c "import sys, numpy, pandas, matplotlib, pyspark; print('Python', sys.version.split()[0]); print('numpy', numpy.__version__); print('pandas', pandas.__version__); print('matplotlib', matplotlib.__version__); print('pyspark', pyspark.__version__)"
+docker exec jupyter java -version
+docker exec namenode hdfs version
+```
+Supaya hasil bisa diulang dengan lingkungan yang sama, catat keluaran perintah di atas, atau ganti `latest` pada `docker-compose.yml` dengan tag tertentu. Digest image yang sedang dipakai bisa dilihat dengan `docker images --digests`.
 
 ## Setup lingkungan
 
@@ -217,7 +254,7 @@ Spark di dalam container Jupyter membaca HDFS lewat alamat `hdfs://namenode:9000
 2. Jalankan berurutan. Untuk tiap notebook pilih *Kernel -> Restart Kernel and Run All Cells*:
    1. `Kelompok07_eda.ipynb`: membaca CSV mentah dari HDFS, membersihkan dan mengubah ke format wide, menyimpan hasilnya ke HDFS (`/openaq/clean/eda_wide`) dan ke CSV lokal, lalu membuat 5 gambar di `notebooks/hasil_eda/`.
    2. `Kelompok07_Persiapan_Data.ipynb`: membaca `/openaq/clean/eda_wide` dari HDFS, membuat label dan fitur, lalu menyimpan Parquet di `/openaq/clean/aqi_fitur` (13.135 baris).
-   3. `Kelompok07_Minggu10_Prototipe_MLlib.ipynb`: melatih model, mengevaluasi, dan membuat `confusion_matrix_*.png` di folder `notebooks`.
+   3. `Kelompok07_Minggu10_Prototipe_MLlib.ipynb`: menggabungkan kelas 3 dan 4, melatih model 4 kelas, mengevaluasi, dan membuat `confusion_matrix_*.png` di folder `notebooks`.
 3. Cek hasil di HDFS:
    ```
    docker exec namenode hdfs dfs -ls /openaq/raw
@@ -266,6 +303,8 @@ lalu ulangi langkah 6 dan jalankan ketiga notebook berurutan.
 | Jupyter tidak bisa dibuka | Pastikan container `jupyter` berstatus `Up`, dan token yang dimasukkan `kelompok07` |
 | Lambat atau container mati sendiri | RAM Docker kurang. Pada Windows (WSL2) tutup program berat, atau atur batas memori WSL lewat file `.wslconfig` |
 | Folder proyek di OneDrive bermasalah | Pindahkan folder proyek ke lokasi yang tidak disinkronkan (misalnya `C:\aqi-bigdata`) |
+| Confusion matrix atau metrik masih menampilkan kelas 4 yang kosong | Sel lama masih ada di memori kernel, atau data latih masih berlabel 5 kelas. Jalankan *Restart Kernel and Run All Cells*, lalu pastikan `train.groupBy("label").count()` hanya menampilkan label 0 sampai 3 |
+| Hasil evaluasi aneh atau error setelah jumlah kelas diubah | Model lama (5 kelas) masih tersimpan di `/openaq/models` dan ikut termuat. Jalankan sel pelatihan dan penyimpanan model lagi agar model 4 kelas menimpanya |
 
 ## Ringkasan hasil (data uji, Sep-Okt 2026)
 | Model | Accuracy | Macro-F1 |
@@ -273,5 +312,5 @@ lalu ulangi langkah 6 dan jalankan ketiga notebook berurutan.
 | Logistic Regression | 0,873 | 0,867 |
 | SVM linear (OvR LinearSVC) | 0,758 | 0,745 |
 
-Split berdasarkan waktu (latih Jan-Agu, uji Sep-Okt), parameter default, bobot kelas lewat `weightCol`.
+Klasifikasi 4 kelas (kelas 3 dan 4 digabung). Split berdasarkan waktu (latih Jan-Agu, uji Sep-Okt), parameter default, bobot kelas yang dilunakkan lewat `weightCol` (akar dari bobot *balanced*, batas atas 5).
 Analisis kesalahan ada di bagian akhir notebook prototipe.
